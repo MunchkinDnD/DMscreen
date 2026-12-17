@@ -453,6 +453,11 @@ input[type=text],input[type=number],textarea,select,#xpAmt{
 select{appearance:none;-webkit-appearance:none;padding-right:28px;
   background-image:linear-gradient(45deg,transparent 50%,var(--muted) 50%),linear-gradient(135deg,var(--muted) 50%,transparent 50%),linear-gradient(180deg,rgba(0,0,0,.05),transparent 10px)!important;
   background-position:calc(100% - 16px) 50%,calc(100% - 10px) 50%,0 0!important;background-size:6px 6px,6px 6px,100% 100%!important;background-repeat:no-repeat!important}
+/* Text fields with a suggestion list look like the dropdowns, but stay free to type in (homebrew) */
+input[list]{padding-right:28px;
+  background-image:linear-gradient(45deg,transparent 50%,var(--muted) 50%),linear-gradient(135deg,var(--muted) 50%,transparent 50%),linear-gradient(180deg,rgba(0,0,0,.05),transparent 10px)!important;
+  background-position:calc(100% - 16px) 50%,calc(100% - 10px) 50%,0 0!important;background-size:6px 6px,6px 6px,100% 100%!important;background-repeat:no-repeat!important}
+input[list]::-webkit-calendar-picker-indicator{opacity:0;cursor:pointer;width:24px;margin-right:-26px}
 input:focus,textarea:focus,select:focus{border-color:var(--gild1)!important;box-shadow:inset 0 1px 3px var(--shadow),0 0 0 3px var(--glow)}
 :focus-visible{outline:2px solid var(--gild1);outline-offset:2px}
 ::placeholder{color:var(--muted);opacity:.75;font-style:italic}
@@ -2069,7 +2074,7 @@ function renderParty(){
   });
   row('Total (GP)',function(c){return outEl(function(){var t=0;COINS.forEach(function(k){t+=(c.coin[k[0]]===''?0:c.coin[k[0]])*k[2]});return nl(t,2)})});
 
-  function text(k,label){return function(c){return inpEl({get:function(){return c[k]},set:function(v){c[k]=v},label:label,max:300})}}
+  function text(k,label,list){return function(c){return inpEl({get:function(){return c[k]},set:function(v){c[k]=v},label:label,max:300,list:list})}}
   function area(k,label,ph){return function(c){var t=document.createElement('textarea');t.maxLength=5000;t.value=c[k]||'';t.placeholder=ph||'';t.setAttribute('aria-label',label);t.className='pta';t.addEventListener('input',function(){c[k]=t.value;queue()});return t}}
   partyRowsP2(row,group,text,area);
   tb.appendChild(body);wrap.appendChild(tb);
