@@ -382,7 +382,10 @@ body::before{content:"";position:fixed;inset:0;z-index:-1;pointer-events:none;
   background:
     radial-gradient(ellipse 120% 80% at 50% -10%,var(--page-tint),transparent 60%),
     radial-gradient(ellipse at center,transparent 45%,var(--vignette) 100%),
-    var(--noise),var(--stain),var(--bg)}
+    var(--noise),var(--stain),var(--bg);
+  /* Stain is drawn once across the whole screen (no tiling = no seams); fine grain tiles seamlessly */
+  background-size:100% 100%,100% 100%,220px 220px,100% 100%,auto;
+  background-repeat:no-repeat,no-repeat,repeat,no-repeat,no-repeat}
 ::selection{background:var(--gild2);color:#2a1b10}
 input,select,textarea,button{font-family:var(--fb)}
 b,strong{font-weight:700}
