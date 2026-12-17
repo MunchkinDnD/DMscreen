@@ -157,6 +157,8 @@ li.cb.zero .nm{opacity:.7}
 .l1{display:flex;flex-wrap:wrap;gap:4px 10px;align-items:baseline}
 button.nm{min-width:44px;border:0;background:none;color:var(--ink);font-size:17px;font-weight:700;padding:6px 0;min-height:44px;text-align:left;cursor:pointer;overflow-wrap:anywhere}
 button.nm:hover{text-decoration:underline}
+button.infob{min-height:36px;padding:4px 10px;font-size:13px;font-weight:600;white-space:nowrap;align-self:center}
+button.infob.on{background:var(--accent);color:var(--accent-ink);border-color:var(--accent)}
 .turnflag{font-size:12px;font-weight:700;color:var(--accent);text-transform:uppercase;letter-spacing:.05em}
 .meta{font-size:13px;color:var(--muted)}
 .hpl{display:flex;flex-wrap:wrap;gap:6px 12px;align-items:center}
@@ -756,6 +758,13 @@ ol.pvlist li.pv-pc b{color:var(--ok)}
 .pvshow .rtx{text-align:left;max-width:700px;margin:10px auto;white-space:pre-wrap;font-size:18px}
 .pvshow .mapfig{max-width:100%}
 .pvfoot{margin-top:16px;justify-content:center;align-items:center}
+.pvrems{margin-top:6px;display:flex;flex-direction:column;gap:3px}
+ol.pvlist li .pvrem b{color:inherit}
+.pvrem{font-size:15px;line-height:1.3;border-left:3px solid var(--warn);padding:1px 0 1px 8px}
+.p4rems{display:flex;flex-direction:column;gap:2px;margin:3px 0}
+.p4rem{font-size:12.5px;line-height:1.3;border-left:3px solid var(--warn);padding:1px 0 1px 7px}
+.p4rem.e{border-left-color:var(--accent)}
+.p4rem b{font-weight:600}
 /* Spell cards */
 .scard{border:1.5px solid #6d2a4a;border-radius:6px;padding:3mm;font-size:7.5pt;line-height:1.25;color:#000;background:#fff;min-height:88mm;display:flex;flex-direction:column}
 .scard h4{margin:0;font-size:11pt}
@@ -2348,11 +2357,14 @@ function rowEl(c){
   var cm=el('div','cm'),l1=el('div','l1');
   if(isCur)l1.appendChild(el('span','turnflag','▶ Current turn'));
   var nm=el('button','nm',nmOf(c));nm.type='button';nm.setAttribute('aria-label','Open details of '+nmOf(c));
-  nm.addEventListener('click',function(){
-    cb.sel=c.id;persist();renderInit();
-    setTab('det');if(window.innerWidth<1000){var s=$('cbTools');if(s.scrollIntoView)s.scrollIntoView({block:'start',behavior:'smooth'})}
-  });
+  nm.addEventListener('click',function(){openDet(c)});
   l1.appendChild(nm);
+  var isOpen=c.id===cb.sel,hasSb=c.kind!=='pc'&&!!(getMon(c.ref)||findByName(baseName(c.name),c.cr));
+  var ib=el('button','b infob'+(isOpen?' on':''),(hasSb?'📜 Stat block':'ℹ Details')+(isOpen?' ✓':''));ib.type='button';
+  ib.setAttribute('aria-label',(hasSb?'Show stat block and details of ':'Show details of ')+nmOf(c));ib.setAttribute('aria-pressed',String(isOpen));
+  ib.title=hasSb?'Show the Bestiary stat block and the details in the side panel':'Show HP, conditions and notes in the side panel';
+  ib.addEventListener('click',function(){openDet(c)});
+  l1.appendChild(ib);
   var meta=[kindName(c.kind)+(c.player?' · '+c.player:'')];
   if(c.ac!=='')meta.push('AC '+c.ac);
   if(c.speed)meta.push(c.speed);
@@ -2403,6 +2415,12 @@ function rowEl(c){
   cm.appendChild(qa);
   li.appendChild(cm);return li;
 }
+// Opens the side panel for a combatant, with its stat block at the top.
+function openDet(c){
+  state.combat.sel=c.id;persist();renderInit();setTab('det');
+  var t=$('cbTools');if(t)t.scrollTop=0;var sb=$('pDet').querySelector('.sbwrap');if(sb)sb.open=true;
+  if(window.innerWidth<1000){if(t&&t.scrollIntoView)t.scrollIntoView({block:'start',behavior:'smooth'})}
+}
 function renderList(){
   renderLiveDiff();
   var ul=$('cbList'),cb=state.combat,L=sortedCb();
@@ -2450,11 +2468,27 @@ function tIn(c,key,max,num,lo,hi){
 function renderSide(){
   var s=$('pDet'),cb=state.combat,c=cbById(cb.sel);
   s.textContent='';
-  if(!c){s.appendChild(el('p','info','Tap a name in the list for the details: HP, conditions, Concentration and notes.'));s.lastChild.style.margin='0';return}
+  if(!c){s.appendChild(el('p','info','Tap 📜 Stat block or ℹ Details next to a name in the list to see its stat block, HP, conditions, Concentration and notes here.'));s.lastChild.style.margin='0';return}
   var top=el('div','logh');top.style.marginTop='0';
   var hd=el('h3','',nmOf(c));hd.style.fontSize='16px';top.appendChild(hd);
   top.appendChild(mkBtn('↑ To the list','b tolist',function(){$('cbList').scrollIntoView({block:'start',behavior:'smooth'})}));
   s.appendChild(top);
+  if(c.kind!=='pc'){
+    var mon=getMon(c.ref)||findByName(baseName(c.name),c.cr);
+    if(mon){
+      var sw=el('details','sbwrap');sw.open=true;sw.style.marginTop='4px';
+      sw.appendChild(el('summary','','Stat block: '+mon.n));
+      sw.appendChild(sbView(mon));
+      var ob=mkBtn('Open in the Bestiary','b',function(){openInBest(mon.id)});ob.style.marginTop='8px';sw.appendChild(ob);
+      s.appendChild(sw);
+    }else{
+      var sb=el('div','panel');sb.style.cssText='margin-top:4px;background:var(--bg)';
+      sb.appendChild(el('p','info','No stat block found for this name. Add creatures from the Bestiary, or give it the exact name of a Bestiary entry, to see its stat block here.'));
+      sb.firstChild.style.margin='0';s.appendChild(sb);
+    }
+  }
+
+  if(c.kind!=='pc')s.appendChild(el('h3','','Combat details'));
 
   var g=el('div','fgrid');
   var f=function(label,b,full){var d=fld(label,b);if(full)d.className+=' full';g.appendChild(d)};
@@ -2525,21 +2559,6 @@ function renderSide(){
   var ta=document.createElement('textarea');ta.maxLength=2000;ta.value=c.notes;ta.setAttribute('aria-label','Notes');ta.style.minHeight='90px';
   ta.addEventListener('input',function(){c.notes=ta.value;queue()});
   s.appendChild(ta);
-
-  if(c.kind!=='pc'){
-    var mon=getMon(c.ref)||findByName(baseName(c.name),c.cr);
-    if(mon){
-      var sw=el('details','sbwrap');sw.open=true;
-      sw.appendChild(el('summary','','Stat block: '+mon.n));
-      sw.appendChild(sbView(mon));
-      var ob=mkBtn('Open in the Bestiary','b',function(){openInBest(mon.id)});ob.style.marginTop='8px';sw.appendChild(ob);
-      s.appendChild(sw);
-    }else{
-      var sb=el('div','panel');sb.style.cssText='margin-top:12px;background:var(--bg)';
-      sb.appendChild(el('p','info','No stat block found for this name. Add creatures from the Bestiary, or give it the exact name of a Bestiary entry, to see its stat block here.'));
-      sb.firstChild.style.margin='0';s.appendChild(sb);
-    }
-  }
 
   sideExtras(s,c);
   var rm=el('button','b d','Remove from combat');rm.type='button';rm.style.marginTop='12px';
@@ -5632,6 +5651,8 @@ function renderPV(){
     else if(set.mon==='status'){if(hs.k==='blood'||hs.k==='crit')tags.appendChild(el('span','bd warn','Bloodied'));if(hs.k==='zero')tags.appendChild(el('span','bd bad','Down'))}
     if(set.conds){Object.keys(c.conds).forEach(function(k){if(c.conds[k])tags.appendChild(el('span','bd',k+(c.dur[k]?' ('+c.dur[k]+')':'')))});if(c.exh)tags.appendChild(el('span','bd','Exhaustion '+c.exh));if(c.conc)tags.appendChild(el('span','bd conc','Concentration'))}
     if(tags.children.length)mid.appendChild(tags);
+    var prs=(c.rem||[]).filter(function(x){return x.pv!==false});
+    if(prs.length){var rw=el('div','pvrems');prs.forEach(function(x){var d=el('div','pvrem');d.appendChild(el('b','',(x.when==='s'?'Start of turn':'End of turn')+': '));d.appendChild(document.createTextNode(x.t+(x.left?' ('+x.left+' more)':'')));rw.appendChild(d)});mid.appendChild(rw)}
     li.appendChild(mid);ol.appendChild(li);
   });
   if(!ol.children.length){var e=el('p','info','Nobody in the turn order yet.');r.appendChild(e)}else r.appendChild(ol);
@@ -6775,7 +6796,7 @@ var _normP3=normP3;normP3=function(s){_normP3(s);return normP4(s)};
 var _normCb=normCb;
 normCb=function(o){
   var c=_normCb(o);if(!c)return c;
-  c.rem=sarr(o.rem,12,function(r){return{id:sid(r.id),t:sstr(r.t,120),when:r.when==='e'?'e':'s',dice:sstr(r.dice,30),left:nb(r.left,0,99)||0}});
+  c.rem=sarr(o.rem,12,function(r){return{id:sid(r.id),t:sstr(r.t,120),when:r.when==='e'?'e':'s',dice:sstr(r.dice,30),left:nb(r.left,0,99)||0,pv:r.pv!==false}});
   var dl=o.dial&&typeof o.dial==='object'?o.dial:{};c.dial={dmg:nb(dl.dmg,-20,20)||0,atk:nb(dl.atk,-5,5)||0,hpb:nb(dl.hpb,0,9999)||0};
   return c;
 };
@@ -7046,16 +7067,17 @@ function p4Side(){
   if(!c.rem)c.rem=[];if(!c.dial)c.dial={dmg:0,atk:0,hpb:0};
   var w=el('div','');w.id='p4side';
   w.appendChild(el('h3','','Turn reminders'));
-  if(c.rem.length){var ul=el('ul','lay');c.rem.forEach(function(r,ix){var li=el('li');li.appendChild(el('div','',(r.when==='s'?'Start':'End')+' of turn: '+r.t+(r.dice?' · roll '+r.dice:'')+(r.left?' · '+r.left+' more':'')));li.appendChild(mkBtn('✕','b d',function(){c.rem.splice(ix,1);persist();renderSide()},'Remove reminder'));ul.appendChild(li)});w.appendChild(ul)}
-  var f={t:'',when:'s',dice:'',left:''};
+  if(c.rem.length){var ul=el('ul','lay');c.rem.forEach(function(r,ix){var li=el('li');li.appendChild(el('div','',(r.when==='s'?'Start':'End')+' of turn: '+r.t+(r.dice?' · roll '+r.dice:'')+(r.left?' · '+r.left+' more':'')));li.appendChild(mkBtn(r.pv===false?'Hidden':'Players see it','b'+(r.pv===false?'':' p'),function(){r.pv=r.pv===false;persist();renderSide();renderList()},r.pv===false?'Show this reminder on the player screen':'Hide this reminder from the player screen'));li.appendChild(mkBtn('✕','b d',function(){c.rem.splice(ix,1);persist();renderSide()},'Remove reminder'));ul.appendChild(li)});w.appendChild(ul)}
+  var f={t:'',when:'s',dice:'',left:'',pv:true};
   var g=el('div','fgrid');
   fieldIn(g,'Reminder',f.t,function(v){f.t=v},{max:120,full:true,ph:'e.g. Heat Metal: Constitution save or drop it'});
   selIn(g,'When',[['s','Start of its turn'],['e','End of its turn']],'s',function(v){f.when=v});
   fieldIn(g,'Roll (optional)',f.dice,function(v){f.dice=v},{max:30,ph:'e.g. 2d8'});
   numIn(g,'Rounds (empty = until removed)',f.left,function(v){f.left=v},1,99);
   w.appendChild(g);
-  var ab=el('div','btns');ab.appendChild(mkBtn('+ Add reminder','b',function(){if(!f.t.trim())return;if(c.rem.length>=12)return;c.rem.push({id:uid(),t:f.t.trim().slice(0,120),when:f.when,dice:f.dice.trim().slice(0,30),left:f.left||0});persist();renderSide();renderList()}));w.appendChild(ab);
-  infoP(w,'Reminders show in the message line when the turn starts or ends; a roll (like ongoing fire damage) is made for you.');
+  chk(w,'Show on the player screen',true,function(v){f.pv=v});
+  var ab=el('div','btns');ab.appendChild(mkBtn('+ Add reminder','b',function(){if(!f.t.trim())return;if(c.rem.length>=12)return;c.rem.push({id:uid(),t:f.t.trim().slice(0,120),when:f.when,dice:f.dice.trim().slice(0,30),left:f.left||0,pv:f.pv});persist();renderSide();renderList()}));w.appendChild(ab);
+  infoP(w,'Reminders show under the name in the turn order and in the message line when the turn starts or ends; a roll (like ongoing fire damage) is made for you. Untick “Show on the player screen” for effects the players should not know about.');
   if(c.kind!=='pc'){
     w.appendChild(el('h3','','Difficulty dials'));
     var d1=el('div','qa');d1.appendChild(el('b','','Hit Points'));
@@ -7079,7 +7101,8 @@ rowEl=function(c){
   try{var l1=li.querySelector('.l1'),nm=li.querySelector('button.nm');
     var src=portOf(c);if(src&&nm)nm.insertBefore(portImg(src,'p4por',''),nm.firstChild);
     if(l1&&c.dial){if(c.dial.dmg)l1.appendChild(el('span','p4bd w',sg(c.dial.dmg)+' dmg'));if(c.dial.atk)l1.appendChild(el('span','p4bd w',sg(c.dial.atk)+' attack'+(Math.abs(c.dial.atk)>1?'s':'')));if(c.dial.hpb&&c.dial.hpb!==c.max)l1.appendChild(el('span','p4bd w','HP dial'))}
-    if(l1&&c.rem&&c.rem.length)l1.appendChild(el('span','p4bd','⏰ '+c.rem.length));
+    var cm=li.querySelector('.cm');
+    if(cm&&c.rem&&c.rem.length){var rw=el('div','p4rems');c.rem.forEach(function(r){var d=el('div','p4rem'+(r.when==='s'?' s':' e'));d.appendChild(el('b','',(r.when==='s'?'Start of turn':'End of turn')+': '));d.appendChild(document.createTextNode(r.t+(r.dice?' · roll '+r.dice:'')+(r.left?' · '+r.left+' more':'')+(r.pv===false?' · hidden from players':'')));rw.appendChild(d)});var hl=cm.querySelector('.hpl')||cm.querySelector('.bds');if(hl)cm.insertBefore(rw,hl);else cm.appendChild(rw)}
   }catch(e){}
   return li;
 };
